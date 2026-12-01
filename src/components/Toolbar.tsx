@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import type { BoxCount } from '../types'
-import { ArrowLeft, Download, Eraser, Hand, Type, MoreVertical, Pencil, Redo2, SquareX, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArrowLeft, Copy, Download, Eraser, Hand, Lock, LockOpen, Type, MoreVertical, Pencil, Redo2, SquareX, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
 
-export type Tool = 'pen' | 'eraser' | 'clear' | 'barre'
+export type Tool = 'pen' | 'eraser' | 'clear' | 'barre' | 'copy'
 
 export const COLORS = [
   { name: 'Negro', value: '#1c1917' },
@@ -58,6 +58,8 @@ interface Props {
   boxes: BoxCount
   setBoxes: (n: BoxCount) => void
   onExportPng: () => void
+  locked: boolean
+  onToggleLock: () => void
 }
 
 export default function Toolbar(p: Props) {
@@ -70,9 +72,12 @@ export default function Toolbar(p: Props) {
       <input
         value={p.title}
         onChange={(e) => p.onTitle(e.target.value)}
+        readOnly={p.locked}
         placeholder="Titulo"
         className="h-10 w-40 min-w-0 rounded-lg bg-slate-700 px-3 text-base text-white placeholder:text-slate-400 focus:outline-2 focus:outline-amber-400 lg:w-56"
       />
+      {!p.locked && (
+        <>
       <Sep />
       <Btn label="Lapiz" active={p.tool === 'pen'} onClick={() => p.setTool('pen')}>
         <Pencil size={22} />
@@ -84,11 +89,15 @@ export default function Toolbar(p: Props) {
         <span className="inline-block h-6 w-2 rounded-full bg-current" />
         <span>Cejilla</span>
       </Btn>
+      <Btn label="Copiar acorde (toca el acorde y despues donde pegarlo)" active={p.tool === 'copy'} onClick={() => p.setTool(p.tool === 'copy' ? 'pen' : 'copy')}>
+        <Copy size={20} />
+        <span>Copiar</span>
+      </Btn>
       <Btn label="Limpiar un acorde (toca el acorde)" active={p.tool === 'clear'} onClick={() => p.setTool(p.tool === 'clear' ? 'pen' : 'clear')}>
         <SquareX size={22} />
       </Btn>
       <Sep />
-      {p.tool !== 'eraser' && p.tool !== 'barre' &&
+      {p.tool !== 'eraser' && p.tool !== 'barre' && p.tool !== 'copy' &&
         COLORS.map((c) => (
           <button
             key={c.value}
@@ -105,7 +114,7 @@ export default function Toolbar(p: Props) {
             />
           </button>
         ))}
-      {p.tool !== 'eraser' && p.tool !== 'barre' &&
+      {p.tool !== 'eraser' && p.tool !== 'barre' && p.tool !== 'copy' &&
         SIZES.map((s) => (
           <Btn key={s.value} label={s.name} active={p.size === s.value} onClick={() => p.setSize(s.value)}>
             <span className="block rounded-full bg-current" style={{ width: s.value * 2.4, height: s.value * 2.4 }} />
@@ -118,6 +127,8 @@ export default function Toolbar(p: Props) {
       <Btn label="Rehacer" disabled={!p.canRedo} onClick={p.onRedo}>
         <Redo2 size={22} />
       </Btn>
+        </>
+      )}
       <Sep />
       <Btn label="Alejar" onClick={() => p.onZoom(1 / 1.25)}>
         <ZoomOut size={22} />
@@ -129,13 +140,17 @@ export default function Toolbar(p: Props) {
         <ZoomIn size={22} />
       </Btn>
       <div className="ml-auto" />
+      <Btn label={p.locked ? 'Hoja bloqueada: toca para editar' : 'Bloquear la hoja (no se puede marcar nada)'} active={p.locked} onClick={p.onToggleLock}>
+        {p.locked ? <Lock size={20} /> : <LockOpen size={20} />}
+        <span>{p.locked ? 'Bloqueada' : 'Bloquear'}</span>
+      </Btn>
       <Btn label="Mas opciones" active={menu} onClick={() => setMenu(!menu)}>
         <MoreVertical size={22} />
       </Btn>
       {menu && (
         <div className="absolute top-full right-2 mt-1 w-64 rounded-xl bg-slate-800 p-2 shadow-xl">
-          <p className="px-3 pt-2 pb-1 text-sm">Acordes por hoja</p>
-          <div className="mb-2 flex gap-1 px-2">
+          {!p.locked && <p className="px-3 pt-2 pb-1 text-sm">Acordes por hoja</p>}
+          {!p.locked && <div className="mb-2 flex gap-1 px-2">
             {([6, 9, 12, 16] as BoxCount[]).map((n) => (
               <button
                 key={n}
@@ -146,7 +161,7 @@ export default function Toolbar(p: Props) {
                 {n === 16 ? '16 (4x4)' : n}
               </button>
             ))}
-          </div>
+          </div>}
           <button
             type="button"
             className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left hover:bg-slate-700"

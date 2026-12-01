@@ -31,8 +31,6 @@ interface FingerPicker {
   clientX: number
   clientY: number
   current?: Finger
-  /** ya hay una cejilla en este traste que pasa por esta cuerda */
-  barre: boolean
 }
 
 const ERASER_R = 12
@@ -281,6 +279,71 @@ export default function SongView({ id, onBack }: { id: string; onBack: () => voi
     setTool('pen')
   }
 
+  // ---------- copiar acorde ----------
+  const [copySrc, setCopySrc] = useState<number | null>(null)
+  useEffect(() => {
+    if (tool !== 'copy') setCopySrc(null)
+  }, [tool])
+
+  /** Pega todo el contenido del acorde src (dedos, cejillas, nombre, traste y lo escrito a mano) en dst. */
+  const pasteCell = (src: number, dst: number) => {
+    const s = songRef.current
+    if (!s) return
+    const rects = cellRects(s.boxes)
+    const a = rects[src]
+    const b = rects[dst]
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    const inRect = (st: Stroke, r: typeof a) => {
+      const [cx, cy] = strokeCenter(st)
+      return cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h
+    }
+    const zoneMap = (z?: string) => (z === 'name-' + src ? 'name-' + dst : z === 'fret-' + src ? 'fret-' + dst : z)
+    const copied: Stroke[] = s.strokes
+      .filter((st) => inRect(st, a))
+      .map((st) => ({ ...st, id: uid(), zone: zoneMap(st.zone), points: st.points.map(([x, y, p]) => [x + dx, y + dy, p] as Point) }))
+    const strokes = [...s.strokes.filter((st) => !inRect(st, b)), ...copied]
+    const marks = [...s.marks.filter((m) => m.cell !== dst), ...s.marks.filter((m) => m.cell === src).map((m) => ({ ...m, cell: dst }))]
+    const barres = [...s.barres.filter((x) => x.cell !== dst), ...s.barres.filter((x) => x.cell === src).map((x) => ({ ...x, cell: dst }))]
+    const texts = { ...s.texts }
+    for (const k of ['name', 'fret']) {
+      const v = s.texts[k + '-' + src]
+      if (v) texts[k + '-' + dst] = v
+      else delete texts[k + '-' + dst]
+    }
+    commit({ strokes, marks, barres, texts })
+    if (toPrint) new Set(copied.map((st) => st.zone).filter(Boolean) as string[]).forEach(scheduleZone)
+  }
+
+  /** Con la herramienta Copiar: el primer toque elige el acorde, los siguientes lo pegan. */
+  const copyTap = (x: number, y: number) => {
+    const s = songRef.current
+    if (!s) return
+    const idx = cellIndexAt(s.boxes, x, y)
+    if (idx < 0) return
+    if (copySrc === null) setCopySrc(idx)
+    else if (idx === copySrc) setCopySrc(null)
+    else pasteCell(copySrc, idx)
+  }
+
+  // ---------- bloqueo ----------
+  const [lockHint, setLockHint] = useState(false)
+  const lockHintTimer = useRef(0)
+  const flashLockHint = () => {
+    setLockHint(true)
+    clearTimeout(lockHintTimer.current)
+    lockHintTimer.current = window.setTimeout(() => setLockHint(false), 1800)
+  }
+  const toggleLock = () => {
+    const s = songRef.current
+    if (!s) return
+    setTool('pen')
+    setPicker(null)
+    setEditor(null)
+    setLockHint(false)
+    update({ ...s, locked: !s.locked })
+  }
+
   // ---------- dedos ----------
   const [picker, setPicker] = useState<FingerPicker | null>(null)
 
@@ -297,18 +360,8 @@ export default function SongView({ id, onBack }: { id: string; onBack: () => voi
       commit({ marks: withMark(s.marks, t.cell, t.string, 0, next) })
       return true
     }
-    const barre = s.barres.some((b) => b.cell === t.cell && b.fret === t.fret && (b.from ?? 0) <= t.string && b.to >= t.string)
-    setPicker({ ...t, clientX, clientY, current: existing?.fret === t.fret ? existing.finger : undefined, barre })
+    setPicker({ ...t, clientX, clientY, current: existing?.fret === t.fret ? existing.finger : undefined })
     return true
-  }
-
-  /** Pone una cejilla en el traste elegido, desde la e aguda hasta la cuerda tocada (o la quita). */
-  const pickBarre = (add: boolean) => {
-    const s = songRef.current
-    if (!s || !picker) return
-    const rest = s.barres.filter((b) => !(b.cell === picker.cell && b.fret === picker.fret))
-    commit({ barres: add ? [...rest, { cell: picker.cell, fret: picker.fret, from: 0, to: picker.string }] : rest })
-    setPicker(null)
   }
 
   const pickFinger = (finger: Finger | null) => {
@@ -471,6 +524,14 @@ export default function SongView({ id, onBack }: { id: string; onBack: () => voi
     const now = performance.now()
     if (picker) setPicker(null)
     if (editor) setEditor(null)
+    if (songRef.current?.locked) {
+      if (active.current) return
+      touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+      capture(e)
+      touchTap.current = touches.current.size === 1 ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: now, moved: false } : null
+      if (touches.current.size === 2) startPinch()
+      return
+    }
     if (t === 'pen') {
       lastPen.current = now
       touches.current.clear()
@@ -499,6 +560,7 @@ export default function SongView({ id, onBack }: { id: string; onBack: () => voi
     // goma del lapiz (buttons 32) o boton lateral / click derecho (buttons 2)
     const eraserButton = (e.buttons & 32) !== 0 || (e.buttons & 2) !== 0
     if (tool === 'clear' && !eraserButton) return clearCell(x, y)
+    if (tool === 'copy' && !eraserButton) return copyTap(x, y)
     if (tool === 'barre' && !eraserButton) {
       const target = hitTarget(s.boxes, x, y)
       if (!target || target.fret === 0) return
@@ -597,7 +659,9 @@ export default function SongView({ id, onBack }: { id: string; onBack: () => voi
       touchTap.current = null
       if (tt && tt.id === e.pointerId && !tt.moved && touches.current.size === 0 && performance.now() - tt.t < TAP_MS) {
         const [x, y] = pageMapper()(tt.x, tt.y)
-        tapString(x, y, tt.x, tt.y) || tapText(x, y, tt.x, tt.y, true)
+        if (songRef.current?.locked) flashLockHint()
+        else if (tool === 'copy') copyTap(x, y)
+        else tapString(x, y, tt.x, tt.y) || tapText(x, y, tt.x, tt.y, true)
       }
       return
     }
@@ -707,6 +771,8 @@ export default function SongView({ id, onBack }: { id: string; onBack: () => voi
         boxes={song.boxes}
         setBoxes={changeBoxes}
         onExportPng={exportPng}
+        locked={!!song.locked}
+        onToggleLock={toggleLock}
       />
       <div
         ref={scrollerRef}
@@ -722,6 +788,17 @@ export default function SongView({ id, onBack }: { id: string; onBack: () => voi
         <div ref={pageRef} className="mx-auto shadow-lg" style={{ width: pageW }}>
           <PageSvg ref={svgRef} boxes={song.boxes} strokes={song.strokes} marks={song.marks} barres={barrePreview ? [...song.barres.filter((b) => !(b.cell === barrePreview.cell && b.fret === barrePreview.fret)), barrePreview] : song.barres} texts={song.texts}>
             <path ref={liveRef} data-overlay="" d="" />
+            {copySrc !== null && cellRects(song.boxes)[copySrc] && (
+              <rect
+                data-overlay=""
+                {...(({ x, y, w, h }) => ({ x: x + 4, y: y + 4, width: w - 8, height: h - 8 }))(cellRects(song.boxes)[copySrc])}
+                rx={10}
+                fill="rgba(251,191,36,0.12)"
+                stroke="#f59e0b"
+                strokeWidth={3}
+                strokeDasharray="10 8"
+              />
+            )}
             <circle ref={cursorRef} data-overlay="" r={ERASER_R} fill="rgba(220,38,38,0.08)" stroke="#dc2626" strokeWidth={1.5} visibility="hidden" />
           </PageSvg>
         </div>
@@ -731,13 +808,23 @@ export default function SongView({ id, onBack }: { id: string; onBack: () => voi
           Cejilla: arrastra sobre un traste de una cuerda a otra, o toca la cuerda donde termina
         </div>
       )}
+      {tool === 'copy' && (
+        <div className="pointer-events-none fixed bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-slate-800/90 px-4 py-2 text-center text-sm text-stone-100 shadow">
+          {copySrc === null ? 'Copiar: toca el acorde que queres copiar' : 'Toca los cuadritos donde pegarlo. Toca Copiar para terminar'}
+        </div>
+      )}
+      {lockHint && (
+        <div className="pointer-events-none fixed bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-slate-800/90 px-4 py-2 text-sm text-stone-100 shadow">
+          Hoja bloqueada. Toca el candado de arriba para editar
+        </div>
+      )}
       {converting > 0 && (
         <div className="pointer-events-none fixed right-4 bottom-4 z-10 rounded-full bg-slate-800/90 px-4 py-2 text-sm text-stone-100 shadow">
           Pasando a letra de imprenta...
         </div>
       )}
       {editor && <TextEditorPopup editor={editor} onSave={saveText} onClose={() => setEditor(null)} />}
-      {picker && <FingerPickerPopup picker={picker} onPick={pickFinger} onBarre={pickBarre} onClose={() => setPicker(null)} />}
+      {picker && <FingerPickerPopup picker={picker} onPick={pickFinger} onClose={() => setPicker(null)} />}
     </div>
   )
 }
@@ -747,12 +834,11 @@ const FINGERS: Finger[] = [1, 2, 3, 4]
 function FingerPickerPopup(props: {
   picker: FingerPicker
   onPick: (f: Finger | null) => void
-  onBarre: (add: boolean) => void
   onClose: () => void
 }) {
-  const { picker, onPick, onBarre, onClose } = props
+  const { picker, onPick, onClose } = props
   const W = 300
-  const H = 140
+  const H = 76
   const left = Math.min(Math.max(8, picker.clientX - W / 2), window.innerWidth - W - 8)
   // arriba del punto para que la mano no lo tape; si no entra, abajo
   const top = picker.clientY - H - 20 > 8 ? picker.clientY - H - 20 : picker.clientY + 36
@@ -781,16 +867,6 @@ function FingerPickerPopup(props: {
           className="ml-auto flex h-14 w-14 items-center justify-center rounded-full text-sm text-stone-200 disabled:opacity-30"
         >
           Quitar
-        </button>
-        <button
-          type="button"
-          onClick={() => onBarre(!picker.barre)}
-          className={`flex h-12 w-full items-center justify-center gap-3 rounded-xl text-base ${
-            picker.barre ? 'bg-slate-700 text-stone-100' : 'bg-stone-100 text-slate-900 active:bg-amber-300'
-          }`}
-        >
-          <span className="inline-block h-6 w-2 rounded-full bg-current" />
-          {picker.barre ? 'Quitar cejilla' : 'Cejilla hasta esta cuerda'}
         </button>
       </div>
     </>

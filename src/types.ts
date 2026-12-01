@@ -49,6 +49,8 @@ export interface Song {
   barres: Barre[]
   /** texto reconocido por zona (title, capo, name-3, fret-3, note-0...) */
   texts: Record<string, TextEntry>
+  /** hoja congelada: no se puede marcar nada hasta desbloquearla */
+  locked?: boolean
   createdAt: number
   updatedAt: number
 }
