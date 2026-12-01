@@ -33,7 +33,7 @@ export async function exportBackup() {
   const songs = await listSongs()
   const data = { app: 'cuaderno-acordes', version: 1, exportedAt: new Date().toISOString(), songs }
   const date = new Date().toISOString().slice(0, 10)
-  downloadBlob(new Blob([JSON.stringify(data)], { type: 'application/json' }), `acordes-backup-${date}.json`)
+  downloadBlob(new Blob([JSON.stringify(data)], { type: 'application/json' }), `rasgueo-backup-${date}.json`)
 }
 
 function isSong(x: unknown): x is Song {

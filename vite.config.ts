@@ -13,9 +13,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       manifest: {
-        name: 'Cuaderno de acordes',
-        short_name: 'Acordes',
-        description: 'Hojas de acordes en blanco para llenar con el lapiz',
+        name: 'Rasgueo',
+        short_name: 'Rasgueo',
+        description: 'Rasgueo: hojas de acordes para llenar con el lapiz',
         lang: 'es',
         theme_color: '#1e293b',
         background_color: '#e7e5e4',

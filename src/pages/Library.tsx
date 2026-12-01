@@ -71,7 +71,7 @@ export default function Library({ onOpen }: { onOpen: (id: string) => void }) {
   return (
     <div className="min-h-dvh bg-stone-200">
       <header className="flex flex-wrap items-center gap-3 bg-slate-800 px-5 py-4 text-stone-100">
-        <h1 className="text-xl font-semibold tracking-tight">Cuaderno de acordes</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Rasgueo</h1>
         <div className="ml-auto flex gap-2">
           <button type="button" onClick={exportBackup} className="flex h-11 items-center gap-2 rounded-lg px-3 hover:bg-slate-700">
             <Download size={18} /> Backup
