@@ -1,1 +1,59 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#1e293b"/><g stroke="#e7e5e4" stroke-width="10" fill="none"><rect x="136" y="150" width="240" height="250"/><line x1="184" y1="150" x2="184" y2="400"/><line x1="232" y1="150" x2="232" y2="400"/><line x1="280" y1="150" x2="280" y2="400"/><line x1="328" y1="150" x2="328" y2="400"/><line x1="136" y1="212" x2="376" y2="212"/><line x1="136" y1="275" x2="376" y2="275"/><line x1="136" y1="337" x2="376" y2="337"/></g><rect x="130" y="138" width="252" height="20" fill="#e7e5e4"/><circle cx="232" cy="243" r="22" fill="#f59e0b"/><circle cx="280" cy="306" r="22" fill="#f59e0b"/><circle cx="184" cy="306" r="22" fill="#f59e0b"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <clipPath id="round"><rect width="1024" height="1024" rx="224"/></clipPath>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#26354d"/>
+      <stop offset="1" stop-color="#0b1220"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.56" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#f59e0b" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#f59e0b" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pick" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#fde68a"/>
+      <stop offset="0.35" stop-color="#fbbf24"/>
+      <stop offset="1" stop-color="#d97706"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <g clip-path="url(#round)">
+  <!-- fondo a sangre (las tiendas redondean las esquinas) -->
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect width="1024" height="1024" fill="url(#glow)"/>
+
+  <!-- seis cuerdas: rectas a la izquierda de la pua, vibrando a la derecha -->
+  <g fill="none" stroke-linecap="round">
+    <g stroke="#e7e5e4" stroke-opacity="0.55">
+      <line x1="-10" y1="327" x2="470" y2="327" stroke-width="5"/>
+      <line x1="-10" y1="401" x2="470" y2="401" stroke-width="6"/>
+      <line x1="-10" y1="475" x2="470" y2="475" stroke-width="7"/>
+      <line x1="-10" y1="549" x2="470" y2="549" stroke-width="8.5"/>
+      <line x1="-10" y1="623" x2="470" y2="623" stroke-width="10"/>
+      <line x1="-10" y1="697" x2="470" y2="697" stroke-width="11.5"/>
+    </g>
+    <g stroke="#fcd34d" stroke-opacity="0.9">
+      <path d="M470 327 q 46 -26 92 0 t 92 0 t 92 0 t 92 0 t 92 0 t 92 0" stroke-width="5"/>
+      <path d="M470 401 q 46 -24 92 0 t 92 0 t 92 0 t 92 0 t 92 0 t 92 0" stroke-width="6"/>
+      <path d="M470 475 q 46 -22 92 0 t 92 0 t 92 0 t 92 0 t 92 0 t 92 0" stroke-width="7"/>
+      <path d="M470 549 q 46 -20 92 0 t 92 0 t 92 0 t 92 0 t 92 0 t 92 0" stroke-width="8.5"/>
+      <path d="M470 623 q 46 -18 92 0 t 92 0 t 92 0 t 92 0 t 92 0 t 92 0" stroke-width="10"/>
+      <path d="M470 697 q 46 -16 92 0 t 92 0 t 92 0 t 92 0 t 92 0 t 92 0" stroke-width="11.5"/>
+    </g>
+  </g>
+
+  <!-- pua, inclinada como en pleno rasgueo -->
+  <g transform="translate(470 512) rotate(-18)" filter="url(#shadow)">
+    <path d="M0,-250 C140,-250 228,-200 228,-100 C228,22 96,170 26,238 C10,253 -10,253 -26,238 C-96,170 -228,22 -228,-100 C-228,-200 -140,-250 0,-250 Z"
+          fill="url(#pick)" stroke="#92400e" stroke-opacity="0.35" stroke-width="6"/>
+    <!-- brillo -->
+    <path d="M-150,-170 C-110,-225 110,-225 150,-170 C90,-195 -90,-195 -150,-170 Z" fill="url(#shine)"/>
+  </g>
+  </g>
+</svg>
