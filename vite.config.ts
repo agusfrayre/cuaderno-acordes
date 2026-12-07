@@ -11,14 +11,16 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
+      // la fuente va incluida para que la app funcione sin internet
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
       includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Rasgueo',
         short_name: 'Rasgueo',
         description: 'Rasgueo: hojas de acordes para llenar con el lapiz',
         lang: 'es',
-        theme_color: '#0f172a',
-        background_color: '#e7e5e4',
+        theme_color: '#264653',
+        background_color: '#f6f1e7',
         display: 'standalone',
         orientation: 'any',
         icons: [

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import PageSvg from '../components/PageSvg'
+import PracticePanel, { type PracticeChord } from '../components/PracticePanel'
 import { barreGeometry } from '../components/Marks'
 import Toolbar, { COLORS, SIZES, type Tool } from '../components/Toolbar'
 import { pathFor, strokeCenter, strokeHit } from '../ink/geometry'
@@ -326,23 +327,83 @@ export default function SongView({ id, onBack }: { id: string; onBack: () => voi
     else pasteCell(copySrc, idx)
   }
 
-  // ---------- bloqueo ----------
-  const [lockHint, setLockHint] = useState(false)
-  const lockHintTimer = useRef(0)
-  const flashLockHint = () => {
-    setLockHint(true)
-    clearTimeout(lockHintTimer.current)
-    lockHintTimer.current = window.setTimeout(() => setLockHint(false), 1800)
+  // ---------- bloqueo = modo practica ----------
+  const [practiceIdx, setPracticeIdx] = useState(0)
+
+  /** Acordes de la hoja que tienen algo cargado, en orden: la progresion para practicar. */
+  const progression: PracticeChord[] = useMemo(() => {
+    if (!song) return []
+    return cellRects(song.boxes)
+      .map((r, i) => {
+        const has =
+          song.marks.some((m) => m.cell === i) ||
+          song.barres.some((b) => b.cell === i) ||
+          !!song.texts['name-' + i] ||
+          song.strokes.some((st) => {
+            const [cx, cy] = strokeCenter(st)
+            return cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h
+          })
+        return has ? { cell: i, name: song.texts['name-' + i]?.text || '#' + (i + 1) } : null
+      })
+      .filter((c): c is PracticeChord => c !== null)
+  }, [song])
+
+  useEffect(() => {
+    if (practiceIdx >= progression.length && progression.length) setPracticeIdx(0)
+  }, [progression.length, practiceIdx])
+
+  const stepPractice = (d: number) => {
+    const n = progression.length
+    if (n) setPracticeIdx((i) => (((i + d) % n) + n) % n)
   }
+
+  const selectCellAt = (x: number, y: number) => {
+    const s = songRef.current
+    if (!s) return
+    const pos = progression.findIndex((c) => c.cell === cellIndexAt(s.boxes, x, y))
+    if (pos >= 0) setPracticeIdx(pos)
+  }
+
   const toggleLock = () => {
     const s = songRef.current
     if (!s) return
     setTool('pen')
     setPicker(null)
     setEditor(null)
-    setLockHint(false)
+    setPracticeIdx(0)
     update({ ...s, locked: !s.locked })
   }
+
+  // flechas del teclado o pedal de paginas (envian flechas / AvPag) para pasar de acorde
+  useEffect(() => {
+    if (!song?.locked) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement) return
+      if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key)) {
+        e.preventDefault()
+        stepPractice(1)
+      } else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) {
+        e.preventDefault()
+        stepPractice(-1)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  // llevar la hoja hasta el acorde actual si quedo fuera de la vista
+  useEffect(() => {
+    const s = songRef.current
+    const sc = scrollerRef.current
+    const pg = pageRef.current
+    const c = progression[practiceIdx]
+    if (!s?.locked || !sc || !pg || !c) return
+    const r = cellRects(s.boxes)[c.cell]
+    const k = pg.offsetWidth / PAGE_W
+    const top = pg.offsetTop + r.y * k
+    const bottom = pg.offsetTop + (r.y + r.h) * k
+    if (top < sc.scrollTop || bottom > sc.scrollTop + sc.clientHeight) sc.scrollTo({ top: top - 16, behavior: 'smooth' })
+  }, [practiceIdx, song?.locked])
 
   // ---------- dedos ----------
   const [picker, setPicker] = useState<FingerPicker | null>(null)
@@ -659,7 +720,7 @@ export default function SongView({ id, onBack }: { id: string; onBack: () => voi
       touchTap.current = null
       if (tt && tt.id === e.pointerId && !tt.moved && touches.current.size === 0 && performance.now() - tt.t < TAP_MS) {
         const [x, y] = pageMapper()(tt.x, tt.y)
-        if (songRef.current?.locked) flashLockHint()
+        if (songRef.current?.locked) selectCellAt(x, y)
         else if (tool === 'copy') copyTap(x, y)
         else tapString(x, y, tt.x, tt.y) || tapText(x, y, tt.x, tt.y, true)
       }
@@ -732,12 +793,12 @@ export default function SongView({ id, onBack }: { id: string; onBack: () => voi
     }
   }
 
-  if (song === undefined) return <div className="p-8 text-stone-500">Cargando...</div>
+  if (song === undefined) return <div className="p-8 text-gris">Cargando...</div>
   if (song === null)
     return (
       <div className="p-8">
-        <p className="mb-4 text-stone-600">No se encontro la cancion.</p>
-        <button className="rounded-lg bg-slate-800 px-4 py-2 text-white" onClick={onBack}>
+        <p className="mb-4 text-gris">No se encontro la cancion.</p>
+        <button className="rounded-lg bg-fogon px-4 py-2 text-white" onClick={onBack}>
           Volver
         </button>
       </div>
@@ -774,9 +835,10 @@ export default function SongView({ id, onBack }: { id: string; onBack: () => voi
         locked={!!song.locked}
         onToggleLock={toggleLock}
       />
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
       <div
         ref={scrollerRef}
-        className="relative flex-1 overflow-auto bg-stone-300 py-3"
+        className="relative min-h-0 min-w-0 flex-1 overflow-auto bg-mesa py-3"
         style={{ touchAction: 'none', overscrollBehavior: 'contain' }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -793,33 +855,44 @@ export default function SongView({ id, onBack }: { id: string; onBack: () => voi
                 data-overlay=""
                 {...(({ x, y, w, h }) => ({ x: x + 4, y: y + 4, width: w - 8, height: h - 8 }))(cellRects(song.boxes)[copySrc])}
                 rx={10}
-                fill="rgba(251,191,36,0.12)"
-                stroke="#f59e0b"
+                fill="rgba(233,196,106,0.16)"
+                stroke="#e9a23b"
                 strokeWidth={3}
                 strokeDasharray="10 8"
               />
             )}
+            {song.locked &&
+              progression[practiceIdx] &&
+              (({ x, y, w, h }) => (
+                <rect data-overlay="" x={x + 3} y={y + 3} width={w - 6} height={h - 6} rx={14} fill="rgba(244,162,97,0.13)" stroke="#f4a261" strokeWidth={4} />
+              ))(cellRects(song.boxes)[progression[practiceIdx].cell])}
             <circle ref={cursorRef} data-overlay="" r={ERASER_R} fill="rgba(220,38,38,0.08)" stroke="#dc2626" strokeWidth={1.5} visibility="hidden" />
           </PageSvg>
         </div>
       </div>
+      {song.locked && (
+        <PracticePanel
+          song={song}
+          chords={progression}
+          index={Math.min(practiceIdx, Math.max(0, progression.length - 1))}
+          onPick={setPracticeIdx}
+          onPrev={() => stepPractice(-1)}
+          onNext={() => stepPractice(1)}
+        />
+      )}
+      </div>
       {tool === 'barre' && (
-        <div className="pointer-events-none fixed bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-slate-800/90 px-4 py-2 text-sm text-stone-100 shadow">
+        <div className="pointer-events-none fixed bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-fogon/95 px-4 py-2 text-sm text-crema shadow">
           Cejilla: arrastra sobre un traste de una cuerda a otra, o toca la cuerda donde termina
         </div>
       )}
       {tool === 'copy' && (
-        <div className="pointer-events-none fixed bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-slate-800/90 px-4 py-2 text-center text-sm text-stone-100 shadow">
+        <div className="pointer-events-none fixed bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-fogon/95 px-4 py-2 text-center text-sm text-crema shadow">
           {copySrc === null ? 'Copiar: toca el acorde que queres copiar' : 'Toca los cuadritos donde pegarlo. Toca Copiar para terminar'}
         </div>
       )}
-      {lockHint && (
-        <div className="pointer-events-none fixed bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-slate-800/90 px-4 py-2 text-sm text-stone-100 shadow">
-          Hoja bloqueada. Toca el candado de arriba para editar
-        </div>
-      )}
       {converting > 0 && (
-        <div className="pointer-events-none fixed right-4 bottom-4 z-10 rounded-full bg-slate-800/90 px-4 py-2 text-sm text-stone-100 shadow">
+        <div className="pointer-events-none fixed right-4 bottom-4 z-10 rounded-full bg-fogon/95 px-4 py-2 text-sm text-crema shadow">
           Pasando a letra de imprenta...
         </div>
       )}
@@ -845,7 +918,7 @@ function FingerPickerPopup(props: {
   return (
     <>
       <div className="fixed inset-0 z-20" onPointerDown={onClose} />
-      <div className="fixed z-30 flex flex-wrap items-center gap-2 rounded-2xl bg-slate-800 p-2 shadow-2xl" style={{ left, top, width: W }}>
+      <div className="fixed z-30 flex flex-wrap items-center gap-2 rounded-2xl bg-fogon p-2 shadow-2xl" style={{ left, top, width: W }}>
         {FINGERS.map((f) => (
           <button
             key={f}
@@ -853,7 +926,7 @@ function FingerPickerPopup(props: {
             onClick={() => onPick(f)}
             aria-label={`Dedo ${f}`}
             className={`flex h-14 w-14 items-center justify-center rounded-full text-2xl font-bold ${
-              picker.current === f ? 'bg-amber-400 text-slate-900' : 'bg-stone-100 text-slate-900 active:bg-amber-300'
+              picker.current === f ? 'bg-arena text-fogon' : 'bg-papel text-fogon active:bg-durazno'
             }`}
           >
             {f}
@@ -864,7 +937,7 @@ function FingerPickerPopup(props: {
           onClick={() => onPick(null)}
           aria-label="Quitar"
           disabled={picker.current === undefined}
-          className="ml-auto flex h-14 w-14 items-center justify-center rounded-full text-sm text-stone-200 disabled:opacity-30"
+          className="ml-auto flex h-14 w-14 items-center justify-center rounded-full text-sm text-bruma disabled:opacity-30"
         >
           Quitar
         </button>
@@ -892,7 +965,7 @@ function TextEditorPopup({ editor, onSave, onClose }: { editor: TextEditor; onSa
     <>
       <div className="fixed inset-0 z-20" onPointerDown={onClose} />
       <form
-        className="fixed z-30 flex items-center gap-2 rounded-2xl bg-slate-800 p-2 shadow-2xl"
+        className="fixed z-30 flex items-center gap-2 rounded-2xl bg-fogon p-2 shadow-2xl"
         style={{ left, top, width: W }}
         onSubmit={(e) => {
           e.preventDefault()
@@ -908,12 +981,12 @@ function TextEditorPopup({ editor, onSave, onClose }: { editor: TextEditor; onSa
           autoCapitalize="sentences"
           autoCorrect="off"
           spellCheck={false}
-          className="h-12 min-w-0 flex-1 rounded-lg bg-white px-3 text-lg text-slate-900 focus:outline-2 focus:outline-amber-400"
+          className="h-12 min-w-0 flex-1 rounded-lg bg-white px-3 text-lg text-fogon focus:outline-2 focus:outline-arena"
         />
-        <button type="submit" className="h-12 rounded-lg bg-amber-400 px-4 font-medium text-slate-900">
+        <button type="submit" className="h-12 rounded-lg bg-arena px-4 font-bold text-fogon">
           Listo
         </button>
-        <button type="button" onClick={() => onSave(null)} className="h-12 rounded-lg px-2 text-sm text-stone-200">
+        <button type="button" onClick={() => onSave(null)} className="h-12 rounded-lg px-2 text-sm text-bruma">
           Borrar
         </button>
       </form>

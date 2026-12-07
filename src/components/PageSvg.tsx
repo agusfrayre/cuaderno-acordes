@@ -23,13 +23,15 @@ interface Props {
   barres?: Barre[]
   texts?: Record<string, TextEntry>
   className?: string
+  /** recorte de la hoja a mostrar (por defecto, la hoja entera) */
+  viewBox?: string
   children?: ReactNode
 }
 
 /** Hoja completa: plantilla + tinta. Se usa en el editor, en las miniaturas y para exportar PNG. */
-const PageSvg = forwardRef<SVGSVGElement, Props>(function PageSvg({ boxes, strokes, marks, barres, texts, className, children }, ref) {
+const PageSvg = forwardRef<SVGSVGElement, Props>(function PageSvg({ boxes, strokes, marks, barres, texts, className, viewBox, children }, ref) {
   return (
-    <svg ref={ref} xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${PAGE_W} ${PAGE_H}`} className={className} style={{ display: 'block', width: '100%', height: 'auto' }}>
+    <svg ref={ref} xmlns="http://www.w3.org/2000/svg" viewBox={viewBox ?? `0 0 ${PAGE_W} ${PAGE_H}`} className={className} style={{ display: 'block', width: '100%', height: 'auto' }}>
       <ChordTemplate boxes={boxes} />
       <Marks boxes={boxes} marks={marks ?? []} barres={barres ?? []} />
       <Texts boxes={boxes} texts={texts ?? {}} />

@@ -10,6 +10,7 @@
     "deploy": "node scripts/deploy.mjs"
   },
   "dependencies": {
+    "@fontsource/outfit": "^5.3.1",
     "idb-keyval": "^6.3.0",
     "lucide-react": "^1.73.0",
     "perfect-freehand": "^1.2.3",

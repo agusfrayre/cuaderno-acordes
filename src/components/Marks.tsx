@@ -2,7 +2,7 @@ import { memo } from 'react'
 import { cellRects, diagramGeometry, markCenter, rowOf } from '../layout'
 import type { Barre, BoxCount, Mark } from '../types'
 
-const FILL = '#1c1917'
+const FILL = '#264653'
 
 export function barreGeometry(d: ReturnType<typeof diagramGeometry>, b: Barre) {
   const x = d.gridX + (b.fret - 0.5) * d.f

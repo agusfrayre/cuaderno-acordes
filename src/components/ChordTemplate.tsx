@@ -5,10 +5,11 @@ import {
 } from '../layout'
 import type { BoxCount } from '../types'
 
-const LINE = '#94a3b8'
-const INK = '#475569'
-const LABEL = '#a8a29e'
-const FONT = 'system-ui, sans-serif'
+// paleta Fogon
+const LINE = '#b9ae97'
+const INK = '#3e5c67'
+const LABEL = '#5e6b6e'
+const FONT = "Outfit, system-ui, sans-serif"
 
 function ChordBox({ cell }: { cell: Rect }) {
   const g = diagramGeometry(cell)
@@ -52,7 +53,7 @@ function ChordTemplate({ boxes }: { boxes: BoxCount }) {
       ))}
       <text x={MARGIN} y={NOTES_TOP + 18} fontSize={18} fill={LABEL} fontFamily={FONT} letterSpacing={1}>NOTAS · RASGUEO · PROGRESION</text>
       {lines.map((y) => (
-        <line key={y} x1={MARGIN} x2={PAGE_W - MARGIN} y1={y} y2={y} stroke="#d6d3d1" strokeWidth={1.2} />
+        <line key={y} x1={MARGIN} x2={PAGE_W - MARGIN} y1={y} y2={y} stroke="#e4dccb" strokeWidth={1.2} />
       ))}
     </g>
   )

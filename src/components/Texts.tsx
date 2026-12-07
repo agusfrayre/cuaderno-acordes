@@ -17,7 +17,7 @@ function Texts({ boxes, texts }: { boxes: BoxCount; texts: Record<string, TextEn
             fontSize={z.size}
             fill={t.color}
             textAnchor={z.anchor}
-            fontFamily="system-ui, 'Segoe UI', Roboto, sans-serif"
+            fontFamily="Outfit, system-ui, 'Segoe UI', Roboto, sans-serif"
             fontWeight={z.key.startsWith('name') || z.key === 'title' ? 600 : 400}
             {...(natural > z.maxW ? { textLength: textWidth(z, t.text), lengthAdjust: 'spacingAndGlyphs' } : {})}
           >
